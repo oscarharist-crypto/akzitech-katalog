@@ -1,4 +1,4 @@
-var CACHE_VERSION = "akzitech-pwa-v35.0.1";
+var CACHE_VERSION = "akzitech-pwa-v36.0.0";
 var STATIC_CACHE = CACHE_VERSION + "-static";
 
 var CORE_ASSETS = [

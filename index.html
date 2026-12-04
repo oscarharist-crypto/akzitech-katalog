@@ -3130,7 +3130,18 @@
       }
     }
 
+    function base64ToBlob(base64Data, mimeType) {
+      var byteChars = atob(base64Data);
+      var byteNumbers = new Array(byteChars.length);
+      for (var i = 0; i < byteChars.length; i++) {
+        byteNumbers[i] = byteChars.charCodeAt(i);
+      }
+      var byteArray = new Uint8Array(byteNumbers);
+      return new Blob([byteArray], { type: mimeType || "image/jpeg" });
+    }
+
     async function fetchProductPrimaryImageFile(prod) {
+      // Pastikan hanya mengambil Foto 1 saja
       var photoUrl = (prod && prod.foto_1 && prod.foto_1.trim() !== "")
         ? prod.foto_1.trim()
         : (appState.activeDetailPhotos[0] || "");
@@ -3139,22 +3150,41 @@
       var prodName = (prod && prod.nama) ? prod.nama : "produk-akzitech";
       var baseSlug = prodName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "produk-akzitech";
 
+      // 1. Coba fetch langsung (jika URL mendukung CORS atau berupa data:image)
       try {
         var response = await fetch(photoUrl, { mode: "cors" });
-        if (!response.ok) return null;
-        var blob = await response.blob();
-        if (!blob || blob.size === 0) return null;
-
-        var mime = blob.type || "image/jpeg";
-        var ext = "jpg";
-        if (mime.indexOf("png") !== -1) ext = "png";
-        else if (mime.indexOf("webp") !== -1) ext = "webp";
-
-        var fileName = baseSlug + "-foto-1." + ext;
-        return new File([blob], fileName, { type: mime });
-      } catch (err) {
-        return null;
+        if (response.ok) {
+          var blob = await response.blob();
+          if (blob && blob.size > 0 && blob.type.indexOf("image/") === 0) {
+            var mime = blob.type || "image/jpeg";
+            var ext = mime.indexOf("png") !== -1 ? "png" : (mime.indexOf("webp") !== -1 ? "webp" : "jpg");
+            return new File([blob], baseSlug + "-foto-1." + ext, { type: mime });
+          }
+        }
+      } catch (directErr) {
+        // Lanjut ke proxy Apps Script jika terkena CORS Google Drive
       }
+
+      // 2. Fallback via proxy Google Apps Script (mengatasi CORS Google Drive)
+      if (isApiConfigured() && /^https?:\/\//i.test(photoUrl)) {
+        try {
+          var proxyUrl = APPS_SCRIPT_WEB_APP_URL + "?action=getProductImage&url=" + encodeURIComponent(photoUrl);
+          var proxyRes = await fetch(proxyUrl, { method: "GET", redirect: "follow" });
+          if (proxyRes.ok) {
+            var json = await proxyRes.json();
+            if (json && json.ok && json.base64) {
+              var pMime = json.mimeType || "image/jpeg";
+              var pBlob = base64ToBlob(json.base64, pMime);
+              var pExt = pMime.indexOf("png") !== -1 ? "png" : (pMime.indexOf("webp") !== -1 ? "webp" : "jpg");
+              return new File([pBlob], baseSlug + "-foto-1." + pExt, { type: pMime });
+            }
+          }
+        } catch (proxyErr) {
+          // Abaikan jika gagal dan lanjut ke share teks/tautan
+        }
+      }
+
+      return null;
     }
 
     async function handleShareCurrentProduct() {
@@ -3166,7 +3196,8 @@
 
       if (navigator.share) {
         try {
-          showToast("Menyiapkan gambar & tautan produk...");
+          showToast("Menyiapkan foto produk & tautan...");
+          // Mengambil Foto 1 saja untuk disertakan dalam share sheet
           var imageFile = await fetchProductPrimaryImageFile(prod);
 
           if (imageFile && navigator.canShare && navigator.canShare({ files: [imageFile] })) {
@@ -3178,6 +3209,7 @@
             return;
           }
 
+          // Fallback jika browser/perangkat tidak mendukung berbagi file gambar
           await navigator.share({
             title: prod.nama,
             text: prod.nama + " — " + formatRupiah(prod.harga_diskon) + " di " + storeName,

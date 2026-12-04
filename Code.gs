@@ -556,6 +556,42 @@ function extractDriveFileIdFromUrl_(url) {
 }
 
 /**
+ * Mengambil gambar produk (Foto 1) sebagai Base64 agar bebas CORS saat Web Share API dipanggil.
+ */
+function getProductImageBase64_(imageUrl) {
+  var cleanUrl = String(imageUrl || "").trim();
+  if (!cleanUrl) {
+    throw new Error("URL gambar kosong.");
+  }
+
+  var fileId = extractDriveFileIdFromUrl_(cleanUrl);
+  if (fileId) {
+    var file = DriveApp.getFileById(fileId);
+    if (file.isTrashed()) {
+      throw new Error("File gambar sudah dihapus.");
+    }
+    var blob = file.getBlob();
+    var mimeType = blob.getContentType() || "image/jpeg";
+    var base64Str = Utilities.base64Encode(blob.getBytes());
+    return {
+      mimeType: mimeType,
+      base64: base64Str
+    };
+  }
+
+  // Fallback jika foto_1 menggunakan URL eksternal (non-Google Drive)
+  var resp = UrlFetchApp.fetch(cleanUrl, { muteHttpExceptions: true });
+  if (resp.getResponseCode() !== 200) {
+    throw new Error("Gagal mengambil gambar dari sumber eksternal.");
+  }
+  var extBlob = resp.getBlob();
+  return {
+    mimeType: extBlob.getContentType() || "image/jpeg",
+    base64: Utilities.base64Encode(extBlob.getBytes())
+  };
+}
+
+/**
  * Menghapus file gambar terkait produk di folder Google Drive AKZITECH_Catalog_Images.
  * Hanya menghapus file yang benar-benar berada di dalam folder katalog agar aman.
  */
@@ -624,6 +660,16 @@ function doGet(e) {
         service: "AKZITECH Catalog API",
         version: "1.0.0",
         timestamp: new Date().toISOString()
+      });
+    }
+
+    if (action === "getProductImage") {
+      var imgUrl = (e && e.parameter && e.parameter.url) ? String(e.parameter.url) : "";
+      var imgData = getProductImageBase64_(imgUrl);
+      return jsonResponse_({
+        ok: true,
+        mimeType: imgData.mimeType,
+        base64: imgData.base64
       });
     }
 
