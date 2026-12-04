@@ -3130,26 +3130,72 @@
       }
     }
 
+    async function fetchProductPrimaryImageFile(prod) {
+      var photoUrl = (prod && prod.foto_1 && prod.foto_1.trim() !== "")
+        ? prod.foto_1.trim()
+        : (appState.activeDetailPhotos[0] || "");
+      if (!photoUrl) return null;
+
+      var prodName = (prod && prod.nama) ? prod.nama : "produk-akzitech";
+      var baseSlug = prodName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "produk-akzitech";
+
+      try {
+        var response = await fetch(photoUrl, { mode: "cors" });
+        if (!response.ok) return null;
+        var blob = await response.blob();
+        if (!blob || blob.size === 0) return null;
+
+        var mime = blob.type || "image/jpeg";
+        var ext = "jpg";
+        if (mime.indexOf("png") !== -1) ext = "png";
+        else if (mime.indexOf("webp") !== -1) ext = "webp";
+
+        var fileName = baseSlug + "-foto-1." + ext;
+        return new File([blob], fileName, { type: mime });
+      } catch (err) {
+        return null;
+      }
+    }
+
     async function handleShareCurrentProduct() {
       var prod = appState.activeDetailProduct;
       if (!prod) return;
+      var storeName = appState.settings.store_name || "AKZITECH";
       var shareUrl = window.location.origin + window.location.pathname + "?produk=" + encodeURIComponent(prod.id);
-      var shareText = prod.nama + " — " + formatRupiah(prod.harga_diskon) + " di " + (appState.settings.store_name || "AKZITECH");
+      var shareText = prod.nama + " — " + formatRupiah(prod.harga_diskon) + " di " + storeName + "
+" + shareUrl;
 
       if (navigator.share) {
         try {
-          await navigator.share({ title: prod.nama, text: shareText, url: shareUrl });
+          showToast("Menyiapkan gambar & tautan produk...");
+          var imageFile = await fetchProductPrimaryImageFile(prod);
+
+          if (imageFile && navigator.canShare && navigator.canShare({ files: [imageFile] })) {
+            await navigator.share({
+              title: prod.nama,
+              text: shareText,
+              files: [imageFile]
+            });
+            return;
+          }
+
+          await navigator.share({
+            title: prod.nama,
+            text: prod.nama + " — " + formatRupiah(prod.harga_diskon) + " di " + storeName,
+            url: shareUrl
+          });
           return;
         } catch (err) {
           if (err && err.name === "AbortError") return;
         }
       }
 
+      var fallbackPayload = shareText;
       try {
-        await navigator.clipboard.writeText(shareUrl);
-        showToast("Tautan produk berhasil disalin ke clipboard!", "success");
+        await navigator.clipboard.writeText(fallbackPayload);
+        showToast("Info & tautan produk berhasil disalin ke clipboard!", "success");
       } catch (clipErr) {
-        prompt("Salin tautan produk berikut:", shareUrl);
+        prompt("Salin informasi & tautan produk berikut:", fallbackPayload);
       }
     }
 
