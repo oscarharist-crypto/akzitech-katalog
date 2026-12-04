@@ -27,28 +27,3 @@ aztech-catalog-pwa/
 ```
 
 ---
-
-## Ringkasan Langkah Pemasangan
-
-1. **Siapkan Database & Backend:**
-   - Buat Google Spreadsheet baru di [sheets.google.com](https://sheets.google.com).
-   - Klik menu **Extensions (Ekstensi) > Apps Script**.
-   - Salin seluruh isi file `Code.gs` ke dalam editor Apps Script, lalu simpan (**Ctrl+S**).
-   - Pilih fungsi `setupAwalAztech` di toolbar atas dan klik **Run (Jalankan)**. Berikan izin akses Google saat diminta.
-   - *(Opsional)* Jalankan fungsi `isiDataDemoAztech` jika ingin mengisi 4 contoh produk awal.
-   - Klik **Deploy > New deployment > Web app**:
-     - **Execute as:** `Me` (Saya)
-     - **Who has access:** `Anyone` (Siapa saja)
-   - Salin **Web app URL** yang muncul (`https://script.google.com/macros/s/.../exec`).
-
-2. **Hubungkan Frontend & Unggah ke GitHub Pages:**
-   - Buka file `index.html`, cari baris `var APPS_SCRIPT_WEB_APP_URL = "";` lalu tempelkan URL Web App di dalam tanda kutip.
-   - Buat repository baru di GitHub (Public), unggah seluruh isi folder `aztech-catalog-pwa` (termasuk folder `assets/`).
-   - Aktifkan **Settings > Pages > Deploy from a branch (`main` / `root`)**.
-   - Buka alamat GitHub Pages Anda di Chrome Android dan pilih **Tambahkan ke Layar Utama / Install App**.
-
-3. **Login Admin Pertama Kali:**
-   - Klik tombol **Admin** di kanan atas aplikasi.
-   - **Username:** `admin`
-   - **Password:** `AdminAztech123!`
-   - Segera ubah password di tab **Keamanan Akun** setelah berhasil masuk.
