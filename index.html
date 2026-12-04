@@ -3162,8 +3162,7 @@
       if (!prod) return;
       var storeName = appState.settings.store_name || "AKZITECH";
       var shareUrl = window.location.origin + window.location.pathname + "?produk=" + encodeURIComponent(prod.id);
-      var shareText = prod.nama + " — " + formatRupiah(prod.harga_diskon) + " di " + storeName + "
-" + shareUrl;
+      var shareText = prod.nama + " — " + formatRupiah(prod.harga_diskon) + " di " + storeName + "\n" + shareUrl;
 
       if (navigator.share) {
         try {
